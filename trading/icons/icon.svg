@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0f2a24"/><stop offset="1" stop-color="#06140f"/></linearGradient></defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Kerzen -->
+  <g stroke-linecap="round">
+    <line x1="166" y1="236" x2="166" y2="352" stroke="#e5484d" stroke-width="8"/>
+    <rect x="148" y="258" width="36" height="66" rx="6" fill="#e5484d"/>
+    <line x1="232" y1="196" x2="232" y2="318" stroke="#2fbf71" stroke-width="8"/>
+    <rect x="214" y="218" width="36" height="74" rx="6" fill="#2fbf71"/>
+    <line x1="298" y1="214" x2="298" y2="300" stroke="#e5484d" stroke-width="8"/>
+    <rect x="280" y="232" width="36" height="44" rx="6" fill="#e5484d"/>
+    <line x1="364" y1="150" x2="364" y2="270" stroke="#2fbf71" stroke-width="8"/>
+    <rect x="346" y="170" width="36" height="80" rx="6" fill="#2fbf71"/>
+  </g>
+  <!-- Trendlinie -->
+  <polyline points="140,330 206,262 272,286 352,190 382,166" fill="none" stroke="#f5c542" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="392,148 400,186 362,170" fill="#f5c542"/>
+</svg>
