@@ -29,8 +29,17 @@
     const APP_URL = "https://script.google.com/macros/s/AKfycbzl0sghljCgX-B2bvaU1JP9StDZEy5xFBuL5FR4qVr7gKftGuAAu_wrIdF3BxLPh1nvoA/exec";
 
     const frame = document.getElementById("app");
+    // Über "Teilen" (Instagram, Pinterest …) geöffnet? Dann den Link an den Manager weiterreichen.
+    const p = new URLSearchParams(location.search);
+    const geteilt = [p.get("url"), p.get("text"), p.get("title")].filter(Boolean).join(" ");
+    let ziel = APP_URL;
+    if (geteilt) {
+      const link = (geteilt.match(/https?:\/\/[^\s"'<>]+/i) || [""])[0];
+      ziel += "?teilen=" + encodeURIComponent(link || geteilt) + "&ttitel=" + encodeURIComponent(p.get("title") || "");
+      history.replaceState(null, "", location.pathname);
+    }
     if (!navigator.onLine) document.getElementById("offline").style.display = "block";
-    else frame.src = APP_URL;
+    else frame.src = ziel;
     frame.addEventListener("load", () => document.getElementById("splash").classList.add("weg"));
     setTimeout(() => document.getElementById("splash").classList.add("weg"), 8000);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
