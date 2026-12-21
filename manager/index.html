@@ -72,7 +72,8 @@
       appId: "1:208836771847:web:f5887f2f5f11c237beaaa2"
     };
     const VAPID = "BHGte9rRV-i5D1Nq5V7WzStUQJz-IwDi-wzAKAveZcTvLHAkQtNt8fi1FhWsbOmKwTLlZwGK3afR9tE8F7gW3Z0";
-    const pushMoeglich = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+    const PUSH_AN = false; // Push abgeschaltet – Meldungen kommen über Telegram
+    const pushMoeglich = PUSH_AN && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
 
     function skript(src) {
       return new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fehler; document.head.appendChild(s); });
