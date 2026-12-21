@@ -18,11 +18,19 @@
     #offline { display: none; position: fixed; inset: 0; z-index: 3; background: #2F5DA8; color: #fff;
                font: 16px system-ui, sans-serif; text-align: center; padding: 40% 24px 0; }
     #offline button { margin-top: 16px; padding: 12px 22px; border: 0; border-radius: 10px; font-size: 16px; }
+    #glocke { display: none; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 4;
+              background: #1f2937; color: #fff; border-radius: 14px; padding: 12px 14px; font: 15px system-ui, sans-serif;
+              box-shadow: 0 6px 24px rgba(0,0,0,.3); align-items: center; gap: 10px; }
+    #glocke b { flex: 1; font-weight: 600; }
+    #glocke button { border: 0; border-radius: 10px; padding: 10px 14px; font: 600 15px system-ui, sans-serif; }
+    #glocke .ja { background: #2F5DA8; color: #fff; }
+    #glocke .nein { background: transparent; color: #cbd5e1; padding: 10px 6px; }
   </style>
 </head>
 <body>
   <div id="splash"><img src="icons/icon-192.png" alt=""><div>Mein Manager</div></div>
   <div id="offline">Keine Internetverbindung.<br><button onclick="location.reload()">Erneut versuchen</button></div>
+  <div id="glocke"><b>🔔 Meldungen als Push aufs Handy?</b><button class="nein" onclick="glockeZu()">Später</button><button class="ja" onclick="pushEinschalten()">Einschalten</button></div>
   <iframe id="app" title="Mein Manager" allow="clipboard-read; clipboard-write"></iframe>
   <script>
     // >>> HIER die /exec-Adresse deiner Apps-Script-Web-App eintragen <<<
@@ -33,16 +41,71 @@
     const p = new URLSearchParams(location.search);
     const geteilt = [p.get("url"), p.get("text"), p.get("title")].filter(Boolean).join(" ");
     let ziel = APP_URL;
+    const zusatz = new URLSearchParams();
     if (geteilt) {
       const link = (geteilt.match(/https?:\/\/[^\s"'<>]+/i) || [""])[0];
-      ziel += "?teilen=" + encodeURIComponent(link || geteilt) + "&ttitel=" + encodeURIComponent(p.get("title") || "");
+      zusatz.set("teilen", link || geteilt);
+      zusatz.set("ttitel", p.get("title") || "");
       history.replaceState(null, "", location.pathname);
     }
+    // Push-Adresse an den Manager melden, wenn sie neu ist
+    const PUSH_NEU = localStorage.getItem("pushToken") && localStorage.getItem("pushToken") !== localStorage.getItem("pushGemeldet");
+    if (PUSH_NEU) zusatz.set("push", localStorage.getItem("pushToken"));
+    if ([...zusatz.keys()].length) ziel += "?" + zusatz.toString();
     if (!navigator.onLine) document.getElementById("offline").style.display = "block";
     else frame.src = ziel;
+    if (PUSH_NEU) frame.addEventListener("load", () => localStorage.setItem("pushGemeldet", localStorage.getItem("pushToken")), { once: true });
     frame.addEventListener("load", () => document.getElementById("splash").classList.add("weg"));
     setTimeout(() => document.getElementById("splash").classList.add("weg"), 8000);
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+    const swBereit = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js") : Promise.reject();
+
+    // ----- Push-Nachrichten über Firebase -----
+    const FIREBASE = {
+      apiKey: "AIzaSyB3Lra216VODuay4QFH0Lq4oUqaWBddQKk",
+      authDomain: "mein-manager.firebaseapp.com",
+      projectId: "mein-manager",
+      storageBucket: "mein-manager.firebasestorage.app",
+      messagingSenderId: "208836771847",
+      appId: "1:208836771847:web:f5887f2f5f11c237beaaa2"
+    };
+    const VAPID = "BHGte9rRV-i5D1Nq5V7WzStUQJz-IwDi-wzAKAveZcTvLHAkQtNt8fi1FhWsbOmKwTLlZwGK3afR9tE8F7gW3Z0";
+    const pushMoeglich = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+
+    function skript(src) {
+      return new Promise((ok, fehler) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = fehler; document.head.appendChild(s); });
+    }
+    async function pushToken() {
+      await skript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+      await skript("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE);
+      const m = firebase.messaging();
+      const token = await m.getToken({ vapidKey: VAPID, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+      // Nachricht kommt, während die App offen ist: trotzdem als Benachrichtigung zeigen
+      m.onMessage(async n => {
+        const d = n.data || {};
+        (await navigator.serviceWorker.ready).showNotification(d.titel || "Mein Manager", { body: d.text || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: d.titel });
+      });
+      if (token && token !== localStorage.getItem("pushToken")) {
+        localStorage.setItem("pushToken", token);
+        // Neue Adresse sofort melden (die App lädt dafür einmal neu)
+        const u = new URL(frame.src || APP_URL); u.searchParams.set("push", token);
+        frame.addEventListener("load", () => localStorage.setItem("pushGemeldet", token), { once: true });
+        frame.src = u.toString();
+      }
+      return token;
+    }
+    function glockeZu() { document.getElementById("glocke").style.display = "none"; localStorage.setItem("glockeSpaeter", Date.now()); }
+    async function pushEinschalten() {
+      document.getElementById("glocke").style.display = "none";
+      try {
+        if (await Notification.requestPermission() === "granted") await pushToken();
+      } catch (e) { alert("Push konnte nicht eingeschaltet werden: " + e.message); }
+    }
+    if (pushMoeglich) {
+      if (Notification.permission === "granted") swBereit.then(() => pushToken()).catch(() => {});
+      else if (Notification.permission === "default" && Date.now() - (+localStorage.getItem("glockeSpaeter") || 0) > 3 * 86400000)
+        setTimeout(() => document.getElementById("glocke").style.display = "flex", 3000);
+    }
   </script>
 </body>
 </html>
