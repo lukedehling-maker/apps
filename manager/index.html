@@ -48,13 +48,16 @@
       zusatz.set("ttitel", p.get("title") || "");
       history.replaceState(null, "", location.pathname);
     }
+    // Feste Kennung für dieses Handy, damit es beim Manager nur einmal angemeldet ist
+    let GERAET = localStorage.getItem("geraetId");
+    if (!GERAET) { GERAET = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem("geraetId", GERAET); }
     // Push-Adresse an den Manager melden, wenn sie neu ist
-    const PUSH_NEU = localStorage.getItem("pushToken") && localStorage.getItem("pushToken") !== localStorage.getItem("pushGemeldet");
-    if (PUSH_NEU) zusatz.set("push", localStorage.getItem("pushToken"));
+    const PUSH_NEU = localStorage.getItem("pushToken") && localStorage.getItem("pushToken") !== localStorage.getItem("pushGemeldet2");
+    if (PUSH_NEU) { zusatz.set("push", localStorage.getItem("pushToken")); zusatz.set("geraet", GERAET); }
     if ([...zusatz.keys()].length) ziel += "?" + zusatz.toString();
     if (!navigator.onLine) document.getElementById("offline").style.display = "block";
     else frame.src = ziel;
-    if (PUSH_NEU) frame.addEventListener("load", () => localStorage.setItem("pushGemeldet", localStorage.getItem("pushToken")), { once: true });
+    if (PUSH_NEU) frame.addEventListener("load", () => localStorage.setItem("pushGemeldet2", localStorage.getItem("pushToken")), { once: true });
     frame.addEventListener("load", () => document.getElementById("splash").classList.add("weg"));
     setTimeout(() => document.getElementById("splash").classList.add("weg"), 8000);
     const swBereit = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); return r; }) : Promise.reject();
@@ -88,8 +91,8 @@
       if (token && token !== localStorage.getItem("pushToken")) {
         localStorage.setItem("pushToken", token);
         // Neue Adresse sofort melden (die App lädt dafür einmal neu)
-        const u = new URL(frame.src || APP_URL); u.searchParams.set("push", token);
-        frame.addEventListener("load", () => localStorage.setItem("pushGemeldet", token), { once: true });
+        const u = new URL(frame.src || APP_URL); u.searchParams.set("push", token); u.searchParams.set("geraet", GERAET);
+        frame.addEventListener("load", () => localStorage.setItem("pushGemeldet2", token), { once: true });
         frame.src = u.toString();
       }
       return token;
