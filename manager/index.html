@@ -57,7 +57,7 @@
     if (PUSH_NEU) frame.addEventListener("load", () => localStorage.setItem("pushGemeldet", localStorage.getItem("pushToken")), { once: true });
     frame.addEventListener("load", () => document.getElementById("splash").classList.add("weg"));
     setTimeout(() => document.getElementById("splash").classList.add("weg"), 8000);
-    const swBereit = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js") : Promise.reject();
+    const swBereit = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); return r; }) : Promise.reject();
 
     // ----- Push-Nachrichten über Firebase -----
     const FIREBASE = {
@@ -82,8 +82,8 @@
       const token = await m.getToken({ vapidKey: VAPID, serviceWorkerRegistration: await navigator.serviceWorker.ready });
       // Nachricht kommt, während die App offen ist: trotzdem als Benachrichtigung zeigen
       m.onMessage(async n => {
-        const d = n.data || {};
-        (await navigator.serviceWorker.ready).showNotification(d.titel || "Mein Manager", { body: d.text || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: d.titel });
+        const d = n.data || {}, k = n.notification || {};
+        (await navigator.serviceWorker.ready).showNotification(k.title || d.titel || "Mein Manager", { body: k.body || d.text || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: d.titel });
       });
       if (token && token !== localStorage.getItem("pushToken")) {
         localStorage.setItem("pushToken", token);
