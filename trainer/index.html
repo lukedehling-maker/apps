@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ff7a59">
+  <meta name="robots" content="noindex">
+  <title>Mein Trainer</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #ff7a59; overflow: hidden; }
+    iframe { position: fixed; inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); width: 100%; height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; }
+    #splash { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box;
+              background: #ff7a59; color: #3a0a26; font: 17px/1.5 system-ui, sans-serif; text-align: center; transition: opacity .3s; }
+    #splash img { width: 128px; height: 128px; }
+    #splash.weg { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+    #titel { font-weight: 600; font-size: 20px; }
+    #hilfe[hidden] { display: none; }
+    #hilfe p { margin: 0 0 14px; max-width: 32em; }
+    #hilfe button, #hilfe a { display: block; width: 100%; box-sizing: border-box; min-height: 48px; margin-top: 10px; padding: 12px 22px; border: 0; border-radius: 99px;
+              font: 600 16px system-ui, sans-serif; background: #3a0a26; color: #fff; text-decoration: none; }
+    #hilfe a { background: #fff; color: #3a0a26; }
+  </style>
+</head>
+<body>
+  <div id="splash" role="status">
+    <img src="icons/icon-192.png" alt="">
+    <div id="titel">Mein Trainer</div>
+    <div id="hilfe" hidden>
+      <p id="text"></p>
+      <button onclick="location.reload()">Erneut versuchen</button>
+      <a id="anmelden" target="_blank" rel="noopener">Bei Google anmelden</a>
+    </div>
+  </div>
+  <iframe id="app" title="Mein Trainer" allow="screen-wake-lock; autoplay; clipboard-write"></iframe>
+  <script>
+    // Adresse der Apps-Script-Web-App. Sie ist nur für das eigene Google-Konto freigegeben.
+    const APP_URL = "https://script.google.com/macros/s/AKfycbzTyGc-fwh918tBPBQ-QIp6iefSeNCTgYAiVXgMsgwxpBVlpbhvzZLEhFeyM-mUH10lIQ/exec";
+    const $ = id => document.getElementById(id);
+    let bereit = false;
+
+    function hilfe(text, anmelden) {
+      $("text").textContent = text;
+      $("anmelden").hidden = !anmelden;
+      $("anmelden").style.display = anmelden ? "" : "none";
+      $("anmelden").href = APP_URL;
+      $("hilfe").hidden = false;
+    }
+    if (navigator.onLine) {
+      $("app").src = APP_URL;
+      setTimeout(() => { if (!bereit) hilfe("Die App lädt nicht. Vielleicht ist die Verbindung langsam oder du bist in Chrome nicht bei Google angemeldet.", true); }, 15000);
+    } else {
+      hilfe("Keine Internetverbindung.", false);
+      addEventListener("online", () => location.reload(), { once: true });
+    }
+
+    // Bildschirm während des Trainings anlassen
+    let wach = null, wachSoll = false;
+    async function wachHalten() {
+      try {
+        if (wachSoll && !wach && !document.hidden) {
+          wach = await navigator.wakeLock.request("screen");
+          wach.addEventListener("release", () => { wach = null; });
+          if (!wachSoll) wach.release();
+        } else if (!wachSoll && wach) await wach.release();
+      } catch (e) { wach = null; }
+    }
+    document.addEventListener("visibilitychange", wachHalten);
+
+    // Nachrichten der App: geladen, Bildschirm anlassen, vibrieren
+    addEventListener("message", e => {
+      let host = "";
+      try { host = new URL(e.origin).hostname; } catch (x) { return; }
+      if (!host.endsWith(".googleusercontent.com") || !e.data || typeof e.data.bt !== "string") return;
+      if (e.data.bt === "bereit") {
+        bereit = true;
+        $("splash").classList.add("weg");
+        e.source.postMessage({ bt: "huelle" }, e.origin);
+      }
+      if (e.data.bt === "wach") { wachSoll = e.data.an === true; wachHalten(); }
+      if (e.data.bt === "vib" && navigator.vibrate) {
+        const m = [].concat(e.data.m).map(Number).filter(n => n >= 0 && n <= 500).slice(0, 9);
+        if (m.length) navigator.vibrate(m);
+      }
+    });
+
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+  </script>
+</body>
+</html>
