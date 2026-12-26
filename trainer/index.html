@@ -10,66 +10,82 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
-    html, body { margin: 0; min-height: 100%; background: #ff7a59; color: #3a0a26; }
-    body { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box;
-           font: 17px/1.5 system-ui, sans-serif; text-align: center; }
-    img { width: 144px; height: 144px; }
-    h1 { margin: 0; font-size: 28px; line-height: 1.1; }
-    p { margin: 0; max-width: 30em; }
-    [hidden] { display: none !important; }
-    button, a { display: block; width: min(100%, 340px); box-sizing: border-box; min-height: 52px; padding: 13px 24px; border: 0; border-radius: 99px;
-                font: 600 17px system-ui, sans-serif; background: #3a0a26; color: #fff; text-decoration: none; cursor: pointer; }
-    a.zweit { background: #fff; color: #3a0a26; }
+    html, body { margin: 0; height: 100%; background: #ff7a59; overflow: hidden; }
+    iframe { position: fixed; inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); width: 100%; height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; }
+    #splash { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box;
+              background: #ff7a59; color: #3a0a26; font: 17px/1.5 system-ui, sans-serif; text-align: center; transition: opacity .3s; }
+    #splash img { width: 128px; height: 128px; }
+    #splash.weg { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+    #titel { font-weight: 600; font-size: 20px; }
+    #hilfe[hidden] { display: none; }
+    #hilfe p { margin: 0 0 14px; max-width: 32em; }
+    #hilfe button, #hilfe a { display: block; width: 100%; box-sizing: border-box; min-height: 48px; margin-top: 10px; padding: 12px 22px; border: 0; border-radius: 99px;
+              font: 600 16px system-ui, sans-serif; background: #3a0a26; color: #fff; text-decoration: none; }
+    #hilfe a { background: #fff; color: #3a0a26; }
   </style>
 </head>
 <body>
-  <img src="icons/icon-192.png" alt="">
-  <h1>Mein Trainer</h1>
-  <p id="text" role="status"></p>
-  <button id="installieren" hidden>App installieren</button>
-  <button id="nochmal" hidden>Erneut versuchen</button>
-  <a id="oeffnen" class="zweit" hidden>Im Browser öffnen</a>
+  <div id="splash" role="status">
+    <img src="icons/icon-192.png" alt="">
+    <div id="titel">Mein Trainer</div>
+    <div id="hilfe" hidden>
+      <p id="text"></p>
+      <button onclick="location.reload()">Erneut versuchen</button>
+      <a id="anmelden" target="_blank" rel="noopener">Bei Google anmelden</a>
+    </div>
+  </div>
+  <iframe id="app" title="Mein Trainer" allow="screen-wake-lock; autoplay; clipboard-write"></iframe>
   <script>
-    // Private Apps-Script-Web-App, nur für das eigene Google-Konto. Google zeigt sie nicht in einem iframe,
-    // deshalb öffnet die installierte App die Adresse direkt.
+    // Adresse der Apps-Script-Web-App. Sie ist nur für das eigene Google-Konto freigegeben.
     const APP_URL = "https://script.google.com/macros/s/AKfycbzTyGc-fwh918tBPBQ-QIp6iefSeNCTgYAiVXgMsgwxpBVlpbhvzZLEhFeyM-mUH10lIQ/exec";
     const $ = id => document.getElementById(id);
-    const installiert = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    let bereit = false;
 
-    function starten() {
-      $("nochmal").hidden = true;
-      if (!navigator.onLine) {
-        $("text").textContent = "Keine Internetverbindung.";
-        $("nochmal").hidden = false;
-        addEventListener("online", starten, { once: true });
-        return;
-      }
-      $("text").textContent = "Wird geöffnet …";
-      location.href = APP_URL;
+    function hilfe(text, anmelden) {
+      $("text").textContent = text;
+      $("anmelden").hidden = !anmelden;
+      $("anmelden").style.display = anmelden ? "" : "none";
+      $("anmelden").href = APP_URL;
+      $("hilfe").hidden = false;
     }
-    $("nochmal").onclick = starten;
-    $("oeffnen").href = APP_URL;
-
-    if (installiert) {
-      starten();
-      // Zurück aus der App: nicht hängen bleiben, sondern neu anbieten
-      addEventListener("pageshow", e => { if (e.persisted) { $("text").textContent = ""; $("nochmal").textContent = "Öffnen"; $("nochmal").hidden = false; } });
+    if (navigator.onLine) {
+      $("app").src = APP_URL;
+      setTimeout(() => { if (!bereit) hilfe("Die App lädt nicht. Vielleicht ist die Verbindung langsam oder du bist in Chrome nicht bei Google angemeldet.", true); }, 15000);
     } else {
-      $("text").textContent = "Öffne das Chrome-Menü ⋮ und tippe auf „App installieren“.";
-      $("oeffnen").hidden = false;
-      let frage = null;
-      addEventListener("beforeinstallprompt", e => {
-        e.preventDefault(); frage = e;
-        $("text").textContent = "Installiere die App auf deinem Handy.";
-        $("installieren").hidden = false;
-      });
-      $("installieren").onclick = async () => {
-        if (!frage) return;
-        frage.prompt();
-        await frage.userChoice; frage = null; $("installieren").hidden = true;
-      };
-      addEventListener("appinstalled", () => { $("installieren").hidden = true; $("text").textContent = "Installiert. Du findest „Trainer“ jetzt bei deinen Apps."; });
+      hilfe("Keine Internetverbindung.", false);
+      addEventListener("online", () => location.reload(), { once: true });
     }
+
+    // Bildschirm während des Trainings anlassen
+    let wach = null, wachSoll = false;
+    async function wachHalten() {
+      try {
+        if (wachSoll && !wach && !document.hidden) {
+          wach = await navigator.wakeLock.request("screen");
+          wach.addEventListener("release", () => { wach = null; });
+          if (!wachSoll) wach.release();
+        } else if (!wachSoll && wach) await wach.release();
+      } catch (e) { wach = null; }
+    }
+    document.addEventListener("visibilitychange", wachHalten);
+
+    // Nachrichten der App: geladen, Bildschirm anlassen, vibrieren
+    addEventListener("message", e => {
+      let host = "";
+      try { host = new URL(e.origin).hostname; } catch (x) { return; }
+      if (!host.endsWith(".googleusercontent.com") || !e.data || typeof e.data.bt !== "string") return;
+      if (e.data.bt === "bereit") {
+        bereit = true;
+        $("splash").classList.add("weg");
+        e.source.postMessage({ bt: "huelle" }, e.origin);
+      }
+      if (e.data.bt === "wach") { wachSoll = e.data.an === true; wachHalten(); }
+      if (e.data.bt === "vib" && navigator.vibrate) {
+        const m = [].concat(e.data.m).map(Number).filter(n => n >= 0 && n <= 500).slice(0, 9);
+        if (m.length) navigator.vibrate(m);
+      }
+    });
+
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
   </script>
 </body>
